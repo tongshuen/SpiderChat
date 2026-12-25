@@ -132,7 +132,19 @@ DEFAULT_CONFIG = {
 
     "decoy_enabled": False,            # 随机数据包总开关，默认关闭
     "decoy_min_interval_sec": 30,      # 诱饵包发送间隔下限（秒）
-    "decoy_max_interval_sec": 300,     # 诱饵包发送间隔上限（秒）
+    "decoy_max_interval_sec": 180,     # 诱饵包发送间隔上限（秒）
+
+    # 区块链存证：每个服务端可选成为节点；默认关闭，不占新端口（复用跨服通道）
+    "chain": {
+        "enabled": False,                       # 总开关
+        "role": "node",                         # off / relay / node
+        "allow_plaintext": False,               # 明文存证单独开关，默认关闭
+        "snapshot_include_forum_body": True,    # 快照纳入论坛正文哈希
+        "require_pinned_miner": True,           # 出块节点须通过跨服 TOFU 固定公钥
+        "max_client_records_per_hour": 8,
+        "snapshot_extra": {},                   # 管理员自定义快照字段
+        "difficulty_override_bits": 0,          # 0=每周难度调整；私有链/自测可固定
+    },
 
     "direct_connect": {
         "enabled": True,

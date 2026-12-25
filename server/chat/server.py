@@ -41,6 +41,14 @@ except Exception as _e:
     _FORUM_AVAILABLE = False
     _FORUM_IMPORT_ERROR = _e
 
+# 区块链存证子系统（可选，导入失败不影响核心功能）
+try:
+    from server.chain.handler import ChainHandler
+    _CHAIN_AVAILABLE = True
+except Exception as _e:
+    _CHAIN_AVAILABLE = False
+    _CHAIN_IMPORT_ERROR = _e
+
 
 class ClientConnection:
     """表示已连接的客户端。"""
@@ -77,6 +85,10 @@ class ChatServer:
         self.admin_auth = AdminAuth(config)
         self.admin_handler = AdminCommandHandler(self, config)
         self.cross_server = None
+
+        # 区块链存证子系统（由 main.py 按配置装配）
+        self.chain_node = None
+        self.chain_handler = None
 
         # 论坛子系统
         self.forum_handler = None
@@ -246,6 +258,17 @@ class ChatServer:
         """由 main.py 注入跨服中继。"""
         self.cross_server = cross_server
 
+    def set_chain_node(self, chain_node):
+        """由 main.py 注入存证链节点；为 None 时关闭客户端链消息路由。"""
+        self.chain_node = chain_node
+        self.chain_handler = None
+        if chain_node is None or not _CHAIN_AVAILABLE:
+            return
+        try:
+            self.chain_handler = ChainHandler(self, chain_node)
+        except Exception as e:
+            print(f"[Chain] 初始化失败: {e}")
+
     def get_stats(self) -> dict:
         """返回服务器运行统计（供管理员面板）。"""
         with self.lock:
@@ -377,6 +400,8 @@ class ChatServer:
             conn.last_seen = time.time()
         elif self.forum_handler and self.forum_handler.handle(conn, msg):
             pass  # 论坛子系统已处理
+        elif self.chain_handler and self.chain_handler.handle(conn, msg):
+            pass  # 区块链存证子系统已处理
         else:
             self._send_error(conn, f"Unknown message type: {msg_type}")
 

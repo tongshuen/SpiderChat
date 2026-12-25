@@ -67,6 +67,9 @@ public final class SpiderConfig {
         public final ModConfigSpec.BooleanValue autoDownload;
         public final ModConfigSpec.BooleanValue showHudButton;
         public final ModConfigSpec.IntValue discoveryTimeoutSec;
+        // 区块链存证：直连 Python 服务端 TCP 端口（默认 7891），与模组自身直连端口分离
+        public final ModConfigSpec.ConfigValue<String> notaryServerHost;
+        public final ModConfigSpec.IntValue notaryServerPort;
 
         Client(ModConfigSpec.Builder builder) {
             builder.push("discovery");
@@ -82,6 +85,13 @@ public final class SpiderConfig {
             builder.push("gui");
             autoDownload = builder.comment("是否自动下载接收到的文件").define("autoDownload", true);
             showHudButton = builder.comment("是否在游戏界面显示Spider按钮").define("showHudButton", true);
+            builder.pop();
+
+            builder.push("chain_notary");
+            notaryServerHost = builder.comment("存证链所连 Python 服务端地址（独立 TCP 短连接）")
+                .define("notaryServerHost", "127.0.0.1");
+            notaryServerPort = builder.comment("存证链所连 Python 服务端 TCP 端口")
+                .defineInRange("notaryServerPort", 7891, 1, 65535);
             builder.pop();
         }
     }

@@ -82,4 +82,28 @@ public final class Protocol {
     public static final String ERROR = "ERROR";
     /** 断开连接 */
     public static final String BYE = "BYE";
+
+    // ===== 区块链存证（镜像 shared/protocol.py，只增不改；论坛功能不恢复）=====
+    /** 链 ID */
+    public static final String CHAIN_ID = "spider-notary-v1";
+    /** 目标出块间隔（秒，期望值） */
+    public static final int CHAIN_BLOCK_INTERVAL_SEC = 3600;
+    /** 每周难度调整：168 块 */
+    public static final int CHAIN_EPOCH_BLOCKS = 168;
+    /** 确认数 */
+    public static final int CHAIN_CONFIRMATIONS = 3;
+    /** 单行证明前缀 */
+    public static final String CHAIN_PROOF_PREFIX = "spider-notary-proof:v1";
+
+    public static final String CHAIN_NOTARY_SUBMIT = "CHAIN_NOTARY_SUBMIT";
+    public static final String CHAIN_NOTARY_ACK = "CHAIN_NOTARY_ACK";
+    public static final String CHAIN_NOTARY_CONFIRMED = "CHAIN_NOTARY_CONFIRMED";
+    public static final String CHAIN_NOTARY_QUERY = "CHAIN_NOTARY_QUERY";
+    public static final String CHAIN_NOTARY_QUERY_RESULT = "CHAIN_NOTARY_QUERY_RESULT";
+    public static final String CHAIN_NOTARY_PROOF = "CHAIN_NOTARY_PROOF";
+    public static final String CHAIN_NOTARY_PROOF_RESULT = "CHAIN_NOTARY_PROOF_RESULT";
+    public static final String CHAIN_NOTARY_STATUS = "CHAIN_NOTARY_STATUS";
+    public static final String CHAIN_NOTARY_STATUS_RESULT = "CHAIN_NOTARY_STATUS_RESULT";
+    public static final String CHAIN_NOTARY_VERIFY = "CHAIN_NOTARY_VERIFY";
+    public static final String CHAIN_NOTARY_VERIFY_RESULT = "CHAIN_NOTARY_VERIFY_RESULT";
 }

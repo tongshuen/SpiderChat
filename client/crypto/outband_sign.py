@@ -212,3 +212,87 @@ def hmac_compare_hex(a: str, b: str) -> bool:
     """恒定时间比较两个十六进制字符串。"""
     import hmac
     return hmac.compare_digest(a.encode("ascii"), b.encode("ascii"))
+
+
+# ============================================================================
+# 区块链存证：本地构造（本段为新增，不影响上方带外签名任何既有函数）
+# ============================================================================
+
+def build_notary_record(*, identity: dict, content: str, mode: str,
+                        stamp_target_hex: str, memo: str = "",
+                        allow_plaintext: bool = False,
+                        submit_ts: int | None = None) -> dict:
+    """
+    在客户端本地构造一条链上存证记录。私钥不出本机。
+
+    - mode="commitment"：链上只放 SHA-256(域分隔 || 随机盐 || 原文)，原文与盐留本地；
+    - mode="plaintext" ：链上放原文 base64（需服务端 allow_plaintext 且调用方已确认警告）。
+
+    返回 {"record": 可发送记录, "local": 本地副本}。
+    """
+    from shared import notary_utils as nu
+    import time
+
+    priv_b64 = (identity or {}).get("ed25519_private", "")
+    pub_b64 = (identity or {}).get("ed25519_public", "")
+    uuid_str = (identity or {}).get("uuid", "")
+    if not priv_b64 or not pub_b64 or not uuid_str:
+        raise ValueError("身份未解锁或缺少密钥/UUID")
+    if mode not in nu.RECORD_MODES:
+        raise ValueError(f"未知存证模式: {mode}")
+    if mode == "plaintext" and not allow_plaintext:
+        raise ValueError("服务端未开放明文存证")
+    if not isinstance(content, str):
+        raise ValueError("存证内容必须是文本")
+
+    raw = content.encode("utf-8")
+    if len(raw) > nu.CHAIN_MAX_RECORD_BYTES:
+        raise ValueError(f"存证内容超过 {nu.CHAIN_MAX_RECORD_BYTES} 字节上限")
+    salt = nu.make_salt()
+    commitment = nu.make_commitment(salt, raw)
+    payload = raw if mode == "plaintext" else b""
+    core = nu.build_record_core(
+        record_type="client_notary",
+        submitter_uuid=uuid_str,
+        submitter_pubkey=pub_b64,
+        commitment_hex=commitment,
+        mode=mode,
+        payload=payload,
+        stamp_target_hex=stamp_target_hex,
+        submit_ts=int(submit_ts if submit_ts is not None else time.time()),
+        memo=memo,
+    )
+    signature = nu.sign_record_core(priv_b64, core)
+    ticket_id = nu.ticket_id_of(core)
+    stamp_nonce = nu.compute_stamp(ticket_id, stamp_target_hex)
+    record = nu.serialize_record(
+        core, signature,
+        payload_b64=nu.b64_encode(payload) if payload else "",
+        salt_b64=nu.b64_encode(salt),
+        stamp_nonce=stamp_nonce,
+    )
+    # salt_b64 只留本地：发送前由调用方剔除，链上不暴露盐。
+    local = {
+        "ticket_id": ticket_id,
+        "mode": mode,
+        "salt_b64": nu.b64_encode(salt),
+        "content": content,
+        "commitment_hex": commitment,
+        "memo": memo,
+        "submit_ts": core["submit_ts"],
+        "created_at": int(time.time()),
+    }
+    wire = {k: v for k, v in record.items() if k != "salt_b64"}
+    return {"record": wire, "local": local}
+
+
+def verify_local_notary_copy(local: dict, content: str) -> bool:
+    """事后用本地保存的盐 + 原文复算承诺哈希，确认与链上 commitment 一致。"""
+    from shared import notary_utils as nu
+    try:
+        expected = nu.make_commitment(
+            nu.b64_decode(local["salt_b64"]), content.encode("utf-8")
+        )
+        return hmac_compare_hex(expected, local["commitment_hex"])
+    except Exception:
+        return False

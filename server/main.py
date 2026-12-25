@@ -228,6 +228,27 @@ def main():
     chat_server.set_cross_server(cross_server)
     cross_server.chat_server = chat_server
 
+    # 8.5 区块链存证节点（可选：每个服务端自行决定是否成为节点）
+    chain_node = None
+    chain_cfg = config.get("chain", {}) or {}
+    if chain_cfg.get("enabled"):
+        try:
+            from server.chain import ChainNode
+            chain_node = ChainNode(
+                config, chat_server=chat_server, cross_server=cross_server,
+                dht_node=dht_node, server_keys=keys, node_id=node_id,
+            )
+            cross_server.chain_node = chain_node
+            chat_server.set_chain_node(chain_node)
+            chain_node.start()
+            logger.info(
+                f"存证链已启用，角色: {chain_cfg.get('role', 'node')}，"
+                f"目标出块间隔: 3600 秒，每周调整难度"
+            )
+        except Exception as e:
+            chain_node = None
+            logger.warning(f"存证链初始化失败，已跳过: {e}")
+
     # 9. P2P 节点
     p2p_config = {
         "port": config.get("p2p_port", config.get("direct_connect_port", DEFAULT_DIRECT_CONNECT_PORT)),
@@ -293,6 +314,8 @@ def main():
         cross_server.stop()
         p2p_node.stop()
         broadcast.stop()
+        if chain_node is not None:
+            chain_node.stop()
         logger.info("所有组件已停止")
         print(f"[{SOFTWARE_NAME}] 所有组件已停止。再见！")
         sys.exit(0)

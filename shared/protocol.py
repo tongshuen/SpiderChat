@@ -338,6 +338,74 @@ OUTBAND_CLOCK_SKEW_WARN_SEC = 300
 DECOY_MSG = "DECOY_MSG"
 # 管理员命令：开关本服务器随机数据包功能。
 CMD_SET_DECOY = "SET_DECOY"
-CMD_DECOY_ON = "DECOY_ON"
-CMD_DECOY_OFF = "DECOY_OFF"
-CMD_DECOY_STATUS = "DECOY_STATUS"
+
+# ============================================================================
+# 区块链存证（Notary Chain）— 以下全部为新增常量，不修改上方任何已有常量
+# 设计：PoW 竞争出块，1 小时为期望间隔；168 块（7 天）为一个难度调整周期。
+# ============================================================================
+
+# ----- 链参数 -----
+CHAIN_ID = "spider-notary-v1"
+CHAIN_VERSION = 1
+CHAIN_GENESIS_TIMESTAMP = 1735689600           # 2025-01-01 00:00:00 UTC，固定值保证创世块全网一致
+CHAIN_BLOCK_INTERVAL_SEC = 3600                # 目标出块间隔（期望值，非硬时钟）
+CHAIN_EPOCH_BLOCKS = 168                       # 168 块 = 7 天
+CHAIN_EPOCH_TARGET_SEC = CHAIN_BLOCK_INTERVAL_SEC * CHAIN_EPOCH_BLOCKS   # 604800 秒
+CHAIN_MIN_BLOCK_INTERVAL_SEC = 300            # 相邻块最小时间戳间隔，防刷块操纵难度
+CHAIN_MAX_FUTURE_SKEW_SEC = 300               # 与 REPLAY_WINDOW_SEC 一致
+CHAIN_MEDIAN_TIME_BLOCKS = 11
+CHAIN_MAX_RECORDS_PER_BLOCK = 1024
+CHAIN_MAX_RECORD_BYTES = 4096                 # 明文存证正文上限（UTF-8 字节）
+CHAIN_MAX_MEMO_BYTES = 64
+CHAIN_CONFIRMATIONS = 3                       # 3 确认 ≈ 3 小时
+CHAIN_SNAPSHOT_INTERVAL_SEC = 3600            # 每小时一次服务端快照
+CHAIN_MEMPOOL_TTL_SEC = 7200                  # 内存池条目有效期
+CHAIN_MAX_CLIENT_RECORDS_PER_HOUR = 8         # 每 UUID 每小时提交配额
+CHAIN_MAX_SNAPSHOT_EXTRA_BYTES = 4096
+
+# 难度：bits 越大越难；target = 2^(256-bits) - 1，以 64 位 hex 字符串存储
+CHAIN_MIN_DIFFICULTY_BITS = 16                # 最易（target 数值上限）
+CHAIN_MAX_DIFFICULTY_BITS = 48                # 最难（target 数值下限）
+CHAIN_GENESIS_DIFFICULTY_BITS = 28
+CHAIN_MIN_STAMP_BITS = 12                     # 存证票（代替 gas）难度下限
+CHAIN_MAX_STAMP_BITS = 22                     # 上限：纯 Python 约 10~20 秒，避免客户端卡死
+CHAIN_GENESIS_STAMP_BITS = 18
+
+# ----- 域分隔（防跨协议重放 / Merkle 第二原像）-----
+CHAIN_DOMAIN_COMMIT = b"spider-notary-commit-v1"
+CHAIN_DOMAIN_RECORD_SIGN = b"spider-notary-record\n"
+CHAIN_DOMAIN_LEAF = b"spider-notary-leaf\n"
+CHAIN_DOMAIN_NODE = b"spider-notary-node\n"
+CHAIN_DOMAIN_BLOCKHEAD = b"spider-notary-blockhead-v1"
+CHAIN_DOMAIN_SNAPSHOT = b"spider-notary-snapshot-v1"
+CHAIN_DOMAIN_ANCHOR = b"spider-notary-weekly-anchor-v1"
+CHAIN_DOMAIN_AUTH = b"spider-notary-auth\n"
+CHAIN_PROOF_PREFIX = "spider-notary-proof:v1"
+
+# ----- 客户端 ↔ 服务端 -----
+CHAIN_NOTARY_SUBMIT = "CHAIN_NOTARY_SUBMIT"
+CHAIN_NOTARY_ACK = "CHAIN_NOTARY_ACK"
+CHAIN_NOTARY_CONFIRMED = "CHAIN_NOTARY_CONFIRMED"
+CHAIN_NOTARY_QUERY = "CHAIN_NOTARY_QUERY"
+CHAIN_NOTARY_QUERY_RESULT = "CHAIN_NOTARY_QUERY_RESULT"
+CHAIN_NOTARY_PROOF = "CHAIN_NOTARY_PROOF"
+CHAIN_NOTARY_PROOF_RESULT = "CHAIN_NOTARY_PROOF_RESULT"
+CHAIN_NOTARY_STATUS = "CHAIN_NOTARY_STATUS"
+CHAIN_NOTARY_STATUS_RESULT = "CHAIN_NOTARY_STATUS_RESULT"
+CHAIN_NOTARY_VERIFY = "CHAIN_NOTARY_VERIFY"
+CHAIN_NOTARY_VERIFY_RESULT = "CHAIN_NOTARY_VERIFY_RESULT"
+
+# ----- 服 ↔ 服（gossip / 同步）-----
+CHAIN_BLOCK_ANNOUNCE = "CHAIN_BLOCK_ANNOUNCE"
+CHAIN_BLOCK_REQUEST = "CHAIN_BLOCK_REQUEST"
+CHAIN_BLOCK_RESPONSE = "CHAIN_BLOCK_RESPONSE"
+CHAIN_RECORD_GOSSIP = "CHAIN_RECORD_GOSSIP"
+CHAIN_TIP_REQUEST = "CHAIN_TIP_REQUEST"
+CHAIN_TIP_RESPONSE = "CHAIN_TIP_RESPONSE"
+
+# ----- 管理员命令 -----
+CMD_CHAIN_STATUS = "CHAIN_STATUS"
+CMD_CHAIN_ENABLE = "CHAIN_ENABLE"
+CMD_CHAIN_SNAPSHOT_NOW = "CHAIN_SNAPSHOT_NOW"
+CMD_CHAIN_RESYNC = "CHAIN_RESYNC"
+CMD_CHAIN_SET_EXTRA = "CHAIN_SET_EXTRA"

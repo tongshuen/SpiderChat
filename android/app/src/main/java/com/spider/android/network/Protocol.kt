@@ -76,4 +76,24 @@ object Protocol {
 
     // 死人开关默认值
     const val DEFAULT_DEADMAN_GRACE_DAYS = 7
+
+    // ===== 区块链存证（与 shared/protocol.py 逐字对应，只增不改）=====
+    const val CHAIN_ID = "spider-notary-v1"
+    const val CHAIN_BLOCK_INTERVAL_SEC = 3600
+    const val CHAIN_EPOCH_BLOCKS = 168
+    const val CHAIN_CONFIRMATIONS = 3
+    const val CHAIN_MAX_RECORD_BYTES = 4096
+    const val CHAIN_PROOF_PREFIX = "spider-notary-proof:v1"
+
+    const val CHAIN_NOTARY_SUBMIT = "CHAIN_NOTARY_SUBMIT"
+    const val CHAIN_NOTARY_ACK = "CHAIN_NOTARY_ACK"
+    const val CHAIN_NOTARY_CONFIRMED = "CHAIN_NOTARY_CONFIRMED"
+    const val CHAIN_NOTARY_QUERY = "CHAIN_NOTARY_QUERY"
+    const val CHAIN_NOTARY_QUERY_RESULT = "CHAIN_NOTARY_QUERY_RESULT"
+    const val CHAIN_NOTARY_PROOF = "CHAIN_NOTARY_PROOF"
+    const val CHAIN_NOTARY_PROOF_RESULT = "CHAIN_NOTARY_PROOF_RESULT"
+    const val CHAIN_NOTARY_STATUS = "CHAIN_NOTARY_STATUS"
+    const val CHAIN_NOTARY_STATUS_RESULT = "CHAIN_NOTARY_STATUS_RESULT"
+    const val CHAIN_NOTARY_VERIFY = "CHAIN_NOTARY_VERIFY"
+    const val CHAIN_NOTARY_VERIFY_RESULT = "CHAIN_NOTARY_VERIFY_RESULT"
 }

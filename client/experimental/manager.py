@@ -41,6 +41,12 @@ EXPERIMENTAL_FEATURES = [
         "description": "启用基于软件无线电（SDR）的业余无线电通信链路，含 FEC 纠错和 C 语言加速物理层",
         "default": False,
     },
+    {
+        "id": "chain_notary",
+        "name": "区块链存证",
+        "description": "把快照/内容的承诺哈希写入存证链；支持可选的明文存证、区块证明导出与离线校验",
+        "default": False,
+    },
 ]
 
 

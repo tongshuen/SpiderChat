@@ -262,37 +262,46 @@ class AdminCommandHandler:
                 self.config["decoy_max_interval_sec"] = max_sec
                 return {"ok": True, "decoy_enabled": enabled, "min_interval": min_sec, "max_interval": max_sec}
 
-            elif command == CMD_DECOY_ON:
-                cross = getattr(self.server, "cross_server", None)
-                if cross is None:
-                    return {"ok": False, "reason": "跨服中继未启动"}
-                try:
-                    lo = float(params.get("interval_min", self.config.get("decoy_min_interval_sec", 30)))
-                    hi = float(params.get("interval_max", self.config.get("decoy_max_interval_sec", 300)))
-                except (TypeError, ValueError):
-                    return {"ok": False, "reason": "interval 必须为数字"}
-                if not cross.set_decoy(True, lo, hi):
-                    return {"ok": False, "reason": "interval 需满足 0 < min < max"}
-                self.config["decoy_enabled"] = True
-                self.config["decoy_min_interval_sec"] = lo
-                self.config["decoy_max_interval_sec"] = hi
-                return {"ok": True, "message": "随机数据包已开启", "status": cross.decoy_status()}
+            elif command == CMD_CHAIN_STATUS:
+                chain = getattr(self.server, "chain_node", None)
+                if chain is None:
+                    return {"ok": False, "reason": "存证链未启动"}
+                return {"ok": True, "status": chain.get_status()}
 
-            elif command == CMD_DECOY_OFF:
-                cross = getattr(self.server, "cross_server", None)
-                if cross is None:
-                    return {"ok": False, "reason": "跨服中继未启动"}
-                lo = float(self.config.get("decoy_min_interval_sec", 30))
-                hi = float(self.config.get("decoy_max_interval_sec", 300))
-                cross.set_decoy(False, lo, hi)
-                self.config["decoy_enabled"] = False
-                return {"ok": True, "message": "随机数据包已关闭", "status": cross.decoy_status()}
+            elif command == CMD_CHAIN_ENABLE:
+                chain = getattr(self.server, "chain_node", None)
+                raw = params.get("enabled", False)
+                enabled = (raw.strip().lower() in ("1", "true", "yes", "on")
+                           if isinstance(raw, str) else bool(raw))
+                if chain is None:
+                    return {"ok": False,
+                            "reason": "存证链未装配；请先在 server_config.json 启用后重启服务端"}
+                chain.set_enabled(enabled)
+                return {"ok": True, "enabled": enabled,
+                        "status": chain.get_status()}
 
-            elif command == CMD_DECOY_STATUS:
-                cross = getattr(self.server, "cross_server", None)
-                if cross is None:
-                    return {"ok": False, "reason": "跨服中继未启动"}
-                return {"ok": True, "status": cross.decoy_status()}
+            elif command == CMD_CHAIN_SNAPSHOT_NOW:
+                chain = getattr(self.server, "chain_node", None)
+                if chain is None:
+                    return {"ok": False, "reason": "存证链未启动"}
+                ok, info = chain.force_snapshot()
+                return {"ok": ok, "hour_hash": info if ok else "",
+                        "reason": "" if ok else info}
+
+            elif command == CMD_CHAIN_RESYNC:
+                chain = getattr(self.server, "chain_node", None)
+                if chain is None:
+                    return {"ok": False, "reason": "存证链未启动"}
+                ok, reason = chain.resync()
+                return {"ok": ok, "reason": reason}
+
+            elif command == CMD_CHAIN_SET_EXTRA:
+                chain = getattr(self.server, "chain_node", None)
+                if chain is None:
+                    return {"ok": False, "reason": "存证链未启动"}
+                fields = params.get("fields", {})
+                ok, reason = chain.set_extra_fields(fields)
+                return {"ok": ok, "reason": reason}
 
             elif command == CMD_STATS:
                 return {"ok": True, "stats": self.server.get_stats()}

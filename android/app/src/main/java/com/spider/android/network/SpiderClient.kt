@@ -7,6 +7,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
 import java.net.Socket
+import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -53,6 +54,23 @@ class SpiderClient {
     var onBroadcast: ((JSONObject) -> Unit)? = null
     var onPing: ((Long) -> Unit)? = null
     var onPong: ((Long) -> Unit)? = null
+
+    // ===== 区块链存证回调 =====
+    var onNotaryStatus: ((JSONObject) -> Unit)? = null
+    var onNotaryAck: ((JSONObject) -> Unit)? = null
+    var onNotaryConfirmed: ((JSONObject) -> Unit)? = null
+    var onNotaryQueryResult: ((JSONObject) -> Unit)? = null
+    var onNotaryProof: ((JSONObject) -> Unit)? = null
+    var onNotaryVerifyResult: ((JSONObject) -> Unit)? = null
+
+    /** 存证界面未打开期间到达的确认通知缓存（最多 50 条），打开时补存。 */
+    private val _notaryConfirmations = Collections.synchronizedList(
+        mutableListOf<JSONObject>())
+    fun drainNotaryConfirmations(): List<JSONObject> = synchronized(_notaryConfirmations) {
+        val snapshot = _notaryConfirmations.toList()
+        _notaryConfirmations.clear()
+        snapshot
+    }
 
     /**
      * 连接到 Spider 服务器。
@@ -163,6 +181,18 @@ class SpiderClient {
                 val timestamp = msg.optLong("timestamp", 0)
                 onPong?.invoke(timestamp)
             }
+            Protocol.CHAIN_NOTARY_STATUS_RESULT -> onNotaryStatus?.invoke(msg)
+            Protocol.CHAIN_NOTARY_ACK -> onNotaryAck?.invoke(msg)
+            Protocol.CHAIN_NOTARY_CONFIRMED -> {
+                synchronized(_notaryConfirmations) {
+                    _notaryConfirmations.add(msg)
+                    while (_notaryConfirmations.size > 50) _notaryConfirmations.removeAt(0)
+                }
+                onNotaryConfirmed?.invoke(msg)
+            }
+            Protocol.CHAIN_NOTARY_QUERY_RESULT -> onNotaryQueryResult?.invoke(msg)
+            Protocol.CHAIN_NOTARY_PROOF_RESULT -> onNotaryProof?.invoke(msg)
+            Protocol.CHAIN_NOTARY_VERIFY_RESULT -> onNotaryVerifyResult?.invoke(msg)
             else -> onMessage?.invoke(msg)
         }
     }
@@ -333,6 +363,44 @@ class SpiderClient {
         }
         send(msg)
     }
+
+    // ===== 区块链存证发送方法（带 timestamp，与服务端重放窗口一致）=====
+
+    private fun nowSec(): Long = System.currentTimeMillis() / 1000L
+
+    fun chainStatus(requestId: String = "") = send(JSONObject().apply {
+        put("type", Protocol.CHAIN_NOTARY_STATUS)
+        put("timestamp", nowSec())
+        put("request_id", requestId)
+    })
+
+    fun chainSubmit(record: JSONObject, requestId: String = "") = send(JSONObject().apply {
+        put("type", Protocol.CHAIN_NOTARY_SUBMIT)
+        put("timestamp", nowSec())
+        put("record", record)
+        put("request_id", requestId)
+    })
+
+    fun chainQuery(ticketId: String, requestId: String = "") = send(JSONObject().apply {
+        put("type", Protocol.CHAIN_NOTARY_QUERY)
+        put("timestamp", nowSec())
+        put("ticket_id", ticketId)
+        put("request_id", requestId)
+    })
+
+    fun chainProof(ticketId: String, requestId: String = "") = send(JSONObject().apply {
+        put("type", Protocol.CHAIN_NOTARY_PROOF)
+        put("timestamp", nowSec())
+        put("ticket_id", ticketId)
+        put("request_id", requestId)
+    })
+
+    fun chainVerify(proofText: String, requestId: String = "") = send(JSONObject().apply {
+        put("type", Protocol.CHAIN_NOTARY_VERIFY)
+        put("timestamp", nowSec())
+        put("proof", proofText)
+        put("request_id", requestId)
+    })
 
     /**
      * 断开连接。

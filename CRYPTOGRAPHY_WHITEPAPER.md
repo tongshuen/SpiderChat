@@ -321,16 +321,6 @@ Spider 支持可选的多跳洋葱路由：
 - **目的**: 隐藏通信双方的真实 IP 地址
 - **节点**: 通过 DHT 网络发现中继节点
 
-### 6.4 跨服中继流量伪造（诱饵包）
-
-针对洋葱网络上的端到端时序分析攻击，Spider 服务端可选地在跨服中继链路上注入与真实中继包不可区分的随机诱饵包，使观察者无法仅凭包到达时间与包形状识别真实聊天流量。
-
-- **外层信封同构**：诱饵包使用与真实跨服中继完全相同的 `RELAY_MSG` 类型，外层 `from_uuid`/`to_uuid`/`signature`/`source_server`/`timestamp` 与内层 `encrypted_payload` 字典的键集逐字段对齐；UUID、Ed25519 签名位、临时公钥位均取等长随机串，消除长度与字段集侧信道。
-- **内容层密封**：诱饵正文（含 `dummy` 标记、随机 nonce、随机长度载荷、时间戳）使用该对端 interserver 握手派生的 transport_key（X25519 ECDH → HKDF-SHA256，info=`spider-interserver-transport`）做 AES-256-GCM 密封；`dummy` 标记仅存在于 GCM 明文内部。AAD 采用与真实消息同形的 `{from,to,ts,proto}` 排序 JSON，并带域分隔标签 `spider-random-packet-v1`，避免 AAD 字节长度指纹。
-- **发送侧**：每轮在 `[decoy_min_interval_sec, decoy_max_interval_sec]`（默认 30~300 秒）上均匀随机等待，随后从已认证对端集合中等概率随机选取一台发送，而非广播。
-- **接收侧**：对端对入站 `RELAY_MSG` 先用本地持有的 transport_key 尝试 GCM 解密。真实中继内容由客户端端到端密封、不经 transport_key，GCM 认证必然失败而走正常中继路径；解密成功且内含 `dummy` 标记即判定为诱饵，计数后静默丢弃——不落库、不转发、不回执、不打日志。
-- **不可区分性**：在没有 interserver transport_key 的观察者看来，诱饵包与真实中继包具有相同的类型、字段结构、密文外形、随机 nonce/载荷以及随机化的时间与对端分布，无法区分真实聊天包与噪声包。
-
 ---
 
 ## 7. 胁迫 PIN 与数据擦除
@@ -722,3 +712,111 @@ Spider 的群组系统采用**中心化中继 + 端到端加密**模型：
 **文档结束**
 
 *本文档描述 Spider 系统当前实现的密码学机制。如有疑问或发现安全问题，请通过 Spider 内加密通道联系开发者。*
+
+---
+
+## 附录：区块链存证链的密码学设计
+
+一条**无代币、无 gas**的自建存证链，专门用来存证；Python 服务端可选成为节点。
+
+### 基本参数
+- 出块模型 **A**：PoW 竞争，3600 秒为**期望间隔**（不是硬时钟）；
+- 每 **168 块（7 天）** 调整一次难度：`new_target = old_target × clamp(actual/expected, 1/4, 4)`，
+  并夹在 `[2^208, 2^240]`，防止算力突变把链锁死或刷穿；
+- **3 确认 ≈ 3 小时**；epoch 末块为检查点，禁止跨 epoch 重组；
+- 时间戳：`> 前块`、`≥ 前 11 块中位数`、`≤ 本机时间 + 300s`；
+- 共识：累计难度最大链为主链，块体随块广播，各节点**不要求内存池一致**。
+
+### gas 费的解法（不设 gas）
+链上不发币、无账户余额、无手续费。反滥用用三层：
+1. **存证票**：客户端提交前做轻量 SHA-256 前导零（默认 18 位，约 1 秒；每 epoch 在 12~22 位间自适应），服务端先验票再入池；
+2. **资格 + 配额**：必须已登录、Ed25519 身份签名且公钥与 `users.db` 登记一致，每 UUID 每小时 8 条，每块最多 1024 条；
+3. **只上链承诺**：`SHA-256(域分隔 || 随机盐 || 原文)`，盐与原文留本地 `notary_local.json`。
+
+**外部公链锚定默认关闭**：`weekly_anchor_root()` 已把每 168 个块头聚成单个周根；
+将来若开启，每周只需上链这一个 32 字节根（成本 1/168，节点运营者自付），绝不向客户端收费。
+与 SpiderWallet 完全解耦，钱包仓库零改动。
+
+### 明文存证（单独开关）
+`chain.allow_plaintext=true` 且客户端勾选明确警告后才可用。
+警告文案：**明文存证会把原文永久写入公开存证链，所有节点均可读取，且无法删除或撤回；
+禁止提交聊天明文、私钥、PIN、身份文件、他人隐私信息**。默认仍是承诺哈希。
+
+### 服务端每小时快照
+`server/chain/node.py::force_snapshot()` 生成规范化状态（用户元数据、论坛元数据与
+**论坛正文哈希**、在线数、配置版本、链尖、管理员自定义字段），
+`hour_hash = SHA-256(域分隔 || prev_hour_hash || state_hash || slot)` 串成哈希链，
+作为 `server_snapshot` 记录入池。日志与 `state_json` 都不写正文，只写哈希。
+管理员自定义字段：`CHAIN_SET_EXTRA {"fields": {...}}`（上限 4096 字节）。
+
+### 客户端
+实验性功能 → 开启 `chain_notary` 子功能 → 「⛓ 区块链存证」窗口。
+流程：本地生成盐与承诺 → 身份签名 → 算存证票 → `CHAIN_NOTARY_SUBMIT` →
+`CHAIN_NOTARY_ACK` → 3 确认后 `CHAIN_NOTARY_CONFIRMED`（含单行 Merkle 证明）。
+证明格式 `spider-notary-proof:v1;data=<base64>`，可**完全离线**校验
+（记录签名 → 叶子 → Merkle 路径 → 块头 → PoW → 矿工签名）。
+连到旧服务端 / 未启用链的服时自动降级为「本地存证（未上链）」，不崩溃。
+
+### 管理员命令
+`CHAIN_STATUS` / `CHAIN_ENABLE` / `CHAIN_SNAPSHOT_NOW` / `CHAIN_RESYNC` / `CHAIN_SET_EXTRA`。
+
+### 配置（server_config.json）
+```json
+"chain": {
+  "enabled": false,
+  "role": "node",
+  "allow_plaintext": false,
+  "snapshot_include_forum_body": true,
+  "require_pinned_miner": true,
+  "max_client_records_per_hour": 8,
+  "snapshot_extra": {},
+  "difficulty_override_bits": 0
+}
+```
+`role`: `off`（不参与）/ `relay`（转发不出块）/ `node`（出块）。
+`difficulty_override_bits` 仅用于私有链或自测，生产留 0。
+
+### 文件
+- 新增：`shared/notary_utils.py`、`server/chain/{__init__,database,node,handler}.py`、
+  `client/gui/notary_window.py`、`test_chain_notary.py`、`scripts/chain_rollback.py`
+- 独立库 `data/chain.db`（6 张表，全部 `CREATE TABLE IF NOT EXISTS`），
+  通过 `submitter_uuid` 关联 `users.db`；回滚脚本见 `scripts/chain_rollback.py`
+- 未改动：`shared/crypto_utils.py`、`TransportEncryptor` 线格式、`identity.json`、`forum.db`
+
+
+---
+
+## 附录：跨端字节级一致性
+
+本轮按「四端同版」交付，Python 服务端 / Python 客户端 / Android / Minecraft
+共用同一条存证链，三端字节级对齐（canonical JSON 键序、Ed25519 签名域、
+存证票、Merkle、块头、证明格式），不新增端口、不引入代币、不收任何费用。
+
+### 三端对齐表
+
+| 端 | 入口 | 传输 | 确认通知 |
+|---|---|---|---|
+| Python 客户端 | 实验性功能 → ⛓ 区块链存证 | 复用 `TCPClient` 长连接 | 实时 `CHAIN_NOTARY_CONFIRMED` |
+| Android | 设置 → ⛓ 区块链存证 | 复用 `SpiderClient` 长连接 | 实时；界面未开时缓存 50 条 |
+| Minecraft | 主界面第 7 个 Tab「存证」 | 独立 TCP 短连接直连 Python 服务端 7891 | 无推送，需手动点「导出证明」 |
+
+- **相同**：默认只上链承诺哈希；明文存证独立开关 + 明确警告；
+  单行证明 `spider-notary-proof:v1;data=<base64>` 可完全离线校验；
+  连到旧服务端 / 未启用链的服自动降级为「本地存证（未上链）」。
+- **Minecraft 特有**：模组没有聊天登录会话，故 `CHAIN_NOTARY_SUBMIT` 附带
+  `auth` 自认证对象（Ed25519 签名，且 `x25519_public` 一并纳入签名域防替换）。
+  服务端 `ChainHandler` 验签后，若该 UUID 尚未在 `users.db` 登记，按 TOFU
+  自动登记（与既有 REGISTER 的开放注册行为一致，并写 `chain.db` 审计日志）；
+  若已登记但公钥不符则一律拒绝。
+- **Minecraft 限制**：短连接收不到服务端主动确认推送，约 3 小时后需手动
+  点「导出证明」或「查询状态」。配置项：
+  `chain_notary.notaryServerHost`（默认 `127.0.0.1`）、
+  `chain_notary.notaryServerPort`（默认 `7891`），与模组自身直连端口 42998 分离。
+- **论坛 Tab 未恢复**：Minecraft 仍是 6 个原 Tab + 1 个存证 Tab；服务端论坛模块保留。
+
+### 未验证项（如实说明）
+本环境没有 Android SDK / Gradle 与 NeoForge 1.20.1 构建链，
+**未编译 APK 与 mod jar、未做真机/游戏内运行验证**；
+已完成源码级对接核对（协议常量、回调、资源 ID、主界面 Tab 装配、
+跨端字节格式一致性、既有测试全量回归）。
+`releases/` 本轮无新二进制，不提交 git。

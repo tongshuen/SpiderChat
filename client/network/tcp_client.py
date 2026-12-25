@@ -47,6 +47,13 @@ class TCPClient:
         self.on_delivery_receipt = None
         self.on_read_receipt = None
         self.on_read_receipt_disabled = None
+        # 区块链存证回调
+        self.on_notary_status = None
+        self.on_notary_ack = None
+        self.on_notary_confirmed = None
+        self.on_notary_query_result = None
+        self.on_notary_proof = None
+        self.on_notary_verify_result = None
 
     # ===== 连接管理 =====
 
@@ -176,6 +183,24 @@ class TCPClient:
         elif msg_type == GROUP_CREATE_RESULT:
             if self.on_group_create_result:
                 self.on_group_create_result(msg)
+        elif msg_type == CHAIN_NOTARY_STATUS_RESULT:
+            if self.on_notary_status:
+                self.on_notary_status(msg)
+        elif msg_type == CHAIN_NOTARY_ACK:
+            if self.on_notary_ack:
+                self.on_notary_ack(msg)
+        elif msg_type == CHAIN_NOTARY_CONFIRMED:
+            if self.on_notary_confirmed:
+                self.on_notary_confirmed(msg)
+        elif msg_type == CHAIN_NOTARY_QUERY_RESULT:
+            if self.on_notary_query_result:
+                self.on_notary_query_result(msg)
+        elif msg_type == CHAIN_NOTARY_PROOF_RESULT:
+            if self.on_notary_proof:
+                self.on_notary_proof(msg)
+        elif msg_type == CHAIN_NOTARY_VERIFY_RESULT:
+            if self.on_notary_verify_result:
+                self.on_notary_verify_result(msg)
 
     # ===== 发送方法 =====
 
@@ -275,6 +300,33 @@ class TCPClient:
 
     def ping(self):
         self.send({"type": PING, "timestamp": int(time.time())})
+
+    # ===== 区块链存证（所有请求带 timestamp，与服务端重放窗口一致）=====
+
+    def chain_status(self, request_id: str = ""):
+        """查询存证链状态，含当前存证票难度与明文开关。"""
+        self.send({"type": CHAIN_NOTARY_STATUS, "timestamp": int(time.time()),
+                   "request_id": request_id})
+
+    def chain_submit(self, record: dict, request_id: str = ""):
+        """提交一条客户端存证记录。"""
+        self.send({"type": CHAIN_NOTARY_SUBMIT, "timestamp": int(time.time()),
+                   "record": record, "request_id": request_id})
+
+    def chain_query(self, ticket_id: str, request_id: str = ""):
+        """查询某条存证的确认状态。"""
+        self.send({"type": CHAIN_NOTARY_QUERY, "timestamp": int(time.time()),
+                   "ticket_id": ticket_id, "request_id": request_id})
+
+    def chain_proof(self, ticket_id: str, request_id: str = ""):
+        """请求已确认存证的 Merkle 证明。"""
+        self.send({"type": CHAIN_NOTARY_PROOF, "timestamp": int(time.time()),
+                   "ticket_id": ticket_id, "request_id": request_id})
+
+    def chain_verify(self, proof_text: str, request_id: str = ""):
+        """请服务端独立校验一段单行证明。"""
+        self.send({"type": CHAIN_NOTARY_VERIFY, "timestamp": int(time.time()),
+                   "proof": proof_text, "request_id": request_id})
 
     def send_raw_json(self, msg: dict):
         """发送任意 JSON（用于回执等）。"""

@@ -1699,6 +1699,9 @@ class MainWindow:
         ctk.CTkLabel(win, text=f"状态: {exp_status}", text_color=exp_color).pack(pady=2)
         ctk.CTkButton(win, text="⚗ 实验性功能管理", width=180,
                        command=self._open_experimental_dialog).pack(pady=5)
+        if is_feature_enabled("chain_notary"):
+            ctk.CTkButton(win, text="⛓ 区块链存证", width=180,
+                          command=self._open_notary_tool).pack(pady=5)
 
         # API 管理（仅实验性功能启用时显示）
         if is_feature_enabled("http_api"):
@@ -1761,12 +1764,21 @@ class MainWindow:
         from client.gui.experimental_dialog import ExperimentalDialog
         ExperimentalDialog(self.root,
                            on_features_changed=self._on_experimental_changed,
-                           on_open_outband_sign=self._open_outband_sign_tool)
+                           on_open_outband_sign=self._open_outband_sign_tool,
+                           on_open_notary=self._open_notary_tool)
 
     def _open_outband_sign_tool(self):
         """打开带外签名工具窗口（使用已解锁身份）。"""
         from client.gui.outband_sign_window import OutbandSignWindow
         OutbandSignWindow(self.root, self.identity)
+
+    def _open_notary_tool(self):
+        """打开区块链存证窗口（需实验性总开关 + chain_notary 子功能）。"""
+        if not is_experimental_enabled() or not is_feature_enabled("chain_notary"):
+            self._show_error("请先在实验性功能中开启「区块链存证」")
+            return
+        from client.gui.notary_window import NotaryWindow
+        NotaryWindow(self.root, self.identity, self.tcp)
 
     def _on_experimental_changed(self):
         # 实验性功能变化时刷新设置窗口（如果打开着）

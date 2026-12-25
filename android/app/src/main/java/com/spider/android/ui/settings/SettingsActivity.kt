@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.spider.android.R
 import com.spider.android.SpiderApp
 import com.spider.android.ui.sign.OutbandSignActivity
+import com.spider.android.ui.notary.NotaryActivity
 
 /**
  * 设置界面 — 死人开关、胁迫 PIN、通用设置。
@@ -57,6 +58,7 @@ class SettingsActivity : AppCompatActivity() {
 
     // 工具
     private lateinit var btnOutbandSign: Button
+    private lateinit var btnNotary: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,6 +81,7 @@ class SettingsActivity : AppCompatActivity() {
         swAutoDownload = findViewById(R.id.swAutoDownload)
         swReadReceipts = findViewById(R.id.swReadReceipts)
         btnOutbandSign = findViewById(R.id.btnOutbandSign)
+        btnNotary = findViewById(R.id.btnNotary)
     }
 
     private fun loadSettings() {
@@ -132,6 +135,9 @@ class SettingsActivity : AppCompatActivity() {
 
         btnOutbandSign.setOnClickListener {
             startActivity(Intent(this, OutbandSignActivity::class.java))
+        }
+        btnNotary.setOnClickListener {
+            startActivity(Intent(this, NotaryActivity::class.java))
         }
     }
 

@@ -19,14 +19,16 @@ import net.minecraft.network.chat.Component;
  *   <li>登录 — 服务器发现、登录/注册</li>
  *   <li>文件 — 文件传输管理</li>
  *   <li>设置 — 颜色、自动下载、已读回执等</li>
+ *   <li>存证 — 区块链存证（承诺哈希 / 明文独立开关 / 证明离线校验）</li>
  * </ul>
+ * <p>论坛标签页已移除，不再恢复。
  *
  * <p>CLI 命令仍然完全可用，此 GUI 是额外的图形交互入口。
  */
 public class SpiderMainScreen extends Screen {
 
-    private static final int TAB_COUNT = 6;
-    private static final String[] TAB_NAMES = {"聊天", "联系人", "群组", "登录", "文件", "设置"};
+    private static final int TAB_COUNT = 7;
+    private static final String[] TAB_NAMES = {"聊天", "联系人", "群组", "登录", "文件", "设置", "存证"};
 
     private int selectedTab = 0;
     private Button[] tabButtons;
@@ -36,6 +38,7 @@ public class SpiderMainScreen extends Screen {
     private LoginTab loginTab;
     private FileTab fileTab;
     private SettingsTab settingsTab;
+    private NotaryTab notaryTab;
 
     // 布局参数
     private int guiWidth;
@@ -86,6 +89,8 @@ public class SpiderMainScreen extends Screen {
                 this.guiWidth - CONTENT_PADDING * 2, contentHeight);
         settingsTab = new SettingsTab(this, this.guiLeft + CONTENT_PADDING, contentY,
                 this.guiWidth - CONTENT_PADDING * 2, contentHeight);
+        notaryTab = new NotaryTab(this, this.guiLeft + CONTENT_PADDING, contentY,
+                this.guiWidth - CONTENT_PADDING * 2, contentHeight);
 
         selectTab(0);
     }
@@ -103,6 +108,7 @@ public class SpiderMainScreen extends Screen {
         loginTab.setVisible(index == 3);
         fileTab.setVisible(index == 4);
         settingsTab.setVisible(index == 5);
+        notaryTab.setVisible(index == 6);
 
         // 选中时刷新数据
         if (index == 0) chatTab.refresh();
@@ -110,6 +116,7 @@ public class SpiderMainScreen extends Screen {
         if (index == 2) groupsTab.refresh();
         if (index == 3) loginTab.refresh();
         if (index == 4) fileTab.refresh();
+        if (index == 6) notaryTab.refresh();
     }
 
     @Override
@@ -139,6 +146,7 @@ public class SpiderMainScreen extends Screen {
             case 3 -> loginTab.render(graphics, mouseX, mouseY, partialTick);
             case 4 -> fileTab.render(graphics, mouseX, mouseY, partialTick);
             case 5 -> settingsTab.render(graphics, mouseX, mouseY, partialTick);
+            case 6 -> notaryTab.render(graphics, mouseX, mouseY, partialTick);
         }
 
         super.render(graphics, mouseX, mouseY, partialTick);

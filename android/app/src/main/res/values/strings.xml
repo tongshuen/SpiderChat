@@ -39,4 +39,6 @@
     <string name="registration_failed">注册失败</string>
     <string name="invalid_pin">PIN 必须为 8/10/12/16 位纯数字</string>
     <string name="deadman_warning_received">收到死人开关警告消息</string>
+    <string name="notary_plaintext_warning">⚠ 明文存证会把原文永久写入公开存证链，所有节点均可读取，且无法删除或撤回。禁止提交聊天明文、私钥、PIN、身份文件、他人隐私信息等内容。</string>
+    <string name="notary_title">区块链存证</string>
 </resources>

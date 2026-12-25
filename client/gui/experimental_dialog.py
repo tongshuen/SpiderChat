@@ -23,10 +23,12 @@ CONFIRM_TEXT = "打开实验性功能"
 
 
 class ExperimentalDialog:
-    def __init__(self, parent, on_features_changed=None, on_open_outband_sign=None):
+    def __init__(self, parent, on_features_changed=None, on_open_outband_sign=None,
+                 on_open_notary=None):
         self.parent = parent
         self.on_features_changed = on_features_changed
         self.on_open_outband_sign = on_open_outband_sign
+        self.on_open_notary = on_open_notary
         self.win = ctk.CTkToplevel(parent)
         self.win.title("实验性功能")
         self.win.geometry("520x600")
@@ -168,6 +170,11 @@ class ExperimentalDialog:
             ctk.CTkButton(self.win, text="✍ 带外签名工具", width=180,
                           command=self._open_outband_sign).pack(pady=(5, 5))
 
+        # ===== 区块链存证入口（需单独开启 chain_notary 子功能）=====
+        if self.on_open_notary is not None and is_feature_enabled("chain_notary"):
+            ctk.CTkButton(self.win, text="⛓ 区块链存证", width=180,
+                          command=self._open_notary).pack(pady=(5, 5))
+
         ctk.CTkButton(self.win, text="关闭", width=80, command=self.win.destroy).pack(pady=5)
 
     def _open_outband_sign(self):
@@ -177,6 +184,14 @@ class ExperimentalDialog:
             return
         if self.on_open_outband_sign is not None:
             self.on_open_outband_sign()
+
+    def _open_notary(self):
+        # 区块链存证需总开关 + chain_notary 子功能双重开启
+        if not is_experimental_enabled() or not is_feature_enabled("chain_notary"):
+            self._show_toast("请先开启「区块链存证」子功能")
+            return
+        if self.on_open_notary is not None:
+            self.on_open_notary()
 
     def _toggle_feature(self, feature_id, var):
         if var.get():
