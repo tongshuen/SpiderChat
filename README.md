@@ -315,7 +315,7 @@ Spider 采用模块化设计，各组件松耦合，便于扩展。欢迎开发�
 
 ## 许可证
 
-Spider 采用 MIT 许可证，详情请参阅 `LICENSE` 文件。本项目仅供学习与合法用途，使用者需自行承担相关责任（详细免责声明请参阅 `DISCLAIMERandEULA.txt`）。
+Spider 采用 MIT + No Capture License (MITNC-1.1) 许可证，详情请参阅 `LICENSE` 文件。本项目仅供学习与合法用途，使用者需自行承担相关责任（详细免责声明请参阅 `DISCLAIMERandEULA.txt`）。
 
 ---
 
