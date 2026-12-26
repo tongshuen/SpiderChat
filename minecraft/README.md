@@ -181,4 +181,4 @@ transportKeyRotationSec = 3600
 
 ## 许可
 
-MIT License
+MIT + No Capture License (MITNC-1.1)

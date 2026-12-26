@@ -34,7 +34,7 @@
 - **GitHub**：https://github.com/tongshuen/SpiderWallet
 - **分支**：`main`
 - **最新 commit**：`caecf21` — "新增: 3 PIN系统 + 死人开关(只清数据) + /api/supported_chains"
-- **协议**：MIT
+- **协议**：MIT + No Capture License (MITNC-1.1)
 
 ### GitHub Token
 - **Token**：仅存于本地 .git/config 与 shell 环境变量（GITHUB_TOKEN），不写入仓库，避免触发 GitHub secret scanning push protection
@@ -316,7 +316,7 @@
 | `gui/main_window.py` | CTK GUI |
 | `gui/tk_fallback.py` | tkinter 降级 |
 | `README.md` | 钱包说明 |
-| `LICENSE` | MIT |
+| `LICENSE` | MITNC-1.1 |
 | `DISCLAIMER.md` / `EULA.md` | 免责/许可 |
 | `PackUp.py` | 打包脚本（不提交 git） |
 
